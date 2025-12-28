@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir:*)",
+      "Bash(python -m src.cli channel add:*)",
+      "Bash(python -m src.cli:*)"
+    ]
+  }
+}

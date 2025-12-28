@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  # API Server (Production)
+  api:
+    build: .
+    container_name: yt-kb-api
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./logs:/app/logs
+      # - ./src:/app/src  # Uncomment for development hot-reload
+    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # Scheduler (Optional - for automated ingestion)
+  scheduler:
+    build: .
+    container_name: yt-kb-scheduler
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+      - ./src:/app/src
+    command: python -m src.automation.scheduler
+    restart: unless-stopped
+    profiles: ["automation"]  # Only runs when explicitly enabled
+    healthcheck:
+      test: ["CMD", "python", "-c", "from src.db import get_client; get_client()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+  # One-time commands
+  ingest:
+    build: .
+    container_name: yt-kb-ingest
+    env_file:
+      - .env
+    command: python -m src.cli ingest --niche ai --days 7
+    profiles: ["manual"]
+
+  extract:
+    build: .
+    container_name: yt-kb-extract
+    env_file:
+      - .env
+    command: python -m src.cli extract --niche ai
+    profiles: ["manual"]
+
+  digest:
+    build: .
+    container_name: yt-kb-digest
+    env_file:
+      - .env
+    command: python -m src.cli digest --niche ai
+    profiles: ["manual"]
